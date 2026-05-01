@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Penerjemah Bahasa Isyarat</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: sans-serif;
+            background-color: #1a1a1a;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            position: relative;
+            width: 100%;
+            max-width: 640px;
+            margin-top: 20px;
+        }
+
+        #input_video {
+            display: none; /* Video asli disembunyikan */
+        }
+
+        #output_canvas {
+            width: 100%;
+            border-radius: 12px;
+            background-color: #333;
+        }
+
+        .status-box {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 10px;
+            width: 90%;
+            text-align: center;
+        }
+
+        #prediction {
+            font-size: 24px;
+            font-weight: bold;
+            color: #00ffcc;
+        }
+    </style>
+</head>
+<body>
+
+    <h2>Hand Gesture Translator</h2>
+
+    <div class="container">
+        <video id="input_video"></video>
+        <canvas id="output_canvas"></canvas>
+    </div>
+
+    <div class="status-box">
+        <div>Terdeteksi:</div>
+        <div id="prediction">Menunggu kamera...</div>
+    </div>
+
+    <script>
+        const videoElement = document.getElementById('input_video');
+        const canvasElement = document.getElementById('output_canvas');
+        const canvasCtx = canvasElement.getContext('2d');
+        const predictionElement = document.getElementById('prediction');
+
+        function onResults(results) {
+            // Bersihkan canvas
+            canvasCtx.save();
+            canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+            canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
+
+            if (results.multiHandLandmarks) {
+                for (const landmarks of results.multiHandLandmarks) {
+                    // Gambar titik tangan
+                    drawConnectors(canvasCtx, landmarks, HAND_CONNECTIONS, {color: '#00FF00', lineWidth: 5});
+                    drawLandmarks(canvasCtx, landmarks, {color: '#FF0000', lineWidth: 2});
+                    
+                    // Logika Sederhana: Deteksi gestur dasar
+                    analyzeGesture(landmarks);
+                }
+            } else {
+                predictionElement.innerText = "Tangan tidak terlihat";
+            }
+            canvasCtx.restore();
+        }
+
+        function analyzeGesture(landmarks) {
+            // Landmark 8 adalah ujung telunjuk, 5 adalah pangkalnya
+            const isIndexUp = landmarks[8].y < landmarks[5].y;
+            const isMiddleUp = landmarks[12].y < landmarks[9].y;
+            
+            // Contoh logika sederhana:
+            if (isIndexUp && isMiddleUp) {
+                predictionElement.innerText = "Angka 2 / Peace";
+            } else if (isIndexUp) {
+                predictionElement.innerText = "Menunjuk";
+            } else {
+                predictionElement.innerText = "Genggaman / Lainnya";
+            }
+        }
+
+        const hands = new Hands({
+            locateFile: (file) => {
+                return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+            }
+        });
+
+        hands.setOptions({
+            maxNumHands: 1,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.5,
+            minTrackingConfidence: 0.5
+        });
+
+        hands.onResults(onResults);
+
+        const camera = new Camera(videoElement, {
+            onFrame: async () => {
+                await hands.send({image: videoElement});
+            },
+            width: 640,
+            height: 480
+        });
+        
+        camera.start();
+    </script>
+</body>
+</html>
